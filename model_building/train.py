@@ -61,24 +61,78 @@ def main():
         "f1": float(f1_score(y_test, pred, zero_division=0)),
         "roc_auc": float(roc_auc_score(y_test, prob)),
     }
+    
     if MLFLOW_AVAILABLE:
-        mlflow.set_tracking_uri(os.getenv("MLFLOW_TRACKING_URI", f"file://{ROOT / 'mlruns'}"))
+        # Use SQLite instead of the legacy file-based tracking backend
+        default_tracking_uri = f"sqlite:///{ROOT / 'mlflow.db'}"
+
+        tracking_uri = os.getenv(
+            "MLFLOW_TRACKING_URI",
+            default_tracking_uri
+        )
+
+        mlflow.set_tracking_uri(tracking_uri)
+
         mlflow.set_experiment("VisitWithUs-Wellness-Purchase")
+
         with mlflow.start_run():
             mlflow.log_params(search.best_params_)
             mlflow.log_metrics(metrics)
-            mlflow.sklearn.log_model(best, "best_pipeline")
-    else:
-        print("MLflow unavailable locally; parameters and metrics saved as JSON. GitHub Actions installs MLflow and logs the run.")
+
+            mlflow.sklearn.log_model(
+                best,
+                artifact_path="best_pipeline"
+            )
+
+        # Save model independently of MLflow
         MODEL_DIR.mkdir(parents=True, exist_ok=True)
         joblib.dump(best, MODEL_DIR / "best_model.pkl")
+
         REPORT_DIR.mkdir(parents=True, exist_ok=True)
-        (REPORT_DIR / "metrics.json").write_text(json.dumps(metrics, indent=2))
-        (REPORT_DIR / "best_params.json").write_text(json.dumps(search.best_params_, indent=2))
-        (REPORT_DIR / "classification_report.txt").write_text(classification_report(y_test, pred))
+
+        (REPORT_DIR / "metrics.json").write_text(
+            json.dumps(metrics, indent=2)
+        )
+
+        (REPORT_DIR / "best_params.json").write_text(
+            json.dumps(search.best_params_, indent=2)
+        )
+
+        (REPORT_DIR / "classification_report.txt").write_text(
+            classification_report(y_test, pred)
+        )
+
         print("Best parameters:", search.best_params_)
         print("Test metrics:", metrics)
         print("Saved model:", MODEL_DIR / "best_model.pkl")
+
+    else:
+        print(
+            "MLflow unavailable locally; "
+            "parameters and metrics saved as JSON."
+        )
+
+        MODEL_DIR.mkdir(parents=True, exist_ok=True)
+        joblib.dump(best, MODEL_DIR / "best_model.pkl")
+
+        REPORT_DIR.mkdir(parents=True, exist_ok=True)
+
+        (REPORT_DIR / "metrics.json").write_text(
+            json.dumps(metrics, indent=2)
+        )
+
+        (REPORT_DIR / "best_params.json").write_text(
+            json.dumps(search.best_params_, indent=2)
+        )
+
+        (REPORT_DIR / "classification_report.txt").write_text(
+            classification_report(y_test, pred)
+        )
+
+        print("Best parameters:", search.best_params_)
+        print("Test metrics:", metrics)
+        print("Saved model:", MODEL_DIR / "best_model.pkl")
+
 
 if __name__ == "__main__":
     main()
