@@ -80,8 +80,12 @@ def main():
             mlflow.log_metrics(metrics)
 
             mlflow.sklearn.log_model(
-                best,
-                artifact_path="best_pipeline"
+                sk_model=best,
+                name="best_pipeline",
+                skops_trusted_types=[
+                    "numpy.dtype",
+                    "sklearn.tree._tree.Tree"
+                ]
             )
 
         # Save model independently of MLflow
